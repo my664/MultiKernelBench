@@ -1,0 +1,56 @@
+{
+  "language": "triton",
+  "hardware": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "generated_at": "2026-04-15T15:11:32.569676+00:00",
+  "source": "reference_model",
+  "tasks": {
+    "interleaved_shard_pack": {
+      "mean": 0.0617,
+      "std": 0.0379,
+      "min": 0.0225,
+      "max": 0.208,
+      "num_trials": 20,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU"
+    },
+    "local_sum_shard_pack": {
+      "mean": 0.031,
+      "std": 0.0283,
+      "min": 0.00922,
+      "max": 0.103,
+      "num_trials": 20,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU"
+    },
+    "relu_interleaved_shard_pack": {
+      "mean": 0.0246,
+      "std": 0.0351,
+      "min": 0.00819,
+      "max": 0.148,
+      "num_trials": 20,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU"
+    },
+    "scaled_interleaved_shard_pack": {
+      "mean": 0.0686,
+      "std": 0.0452,
+      "min": 0.00819,
+      "max": 0.199,
+      "num_trials": 20,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU"
+    },
+    "transpose_last_two_dims": {
+      "mean": 0.0458,
+      "std": 0.0254,
+      "min": 0.0276,
+      "max": 0.15,
+      "num_trials": 20,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU"
+    }
+  },
+  "failures": {},
+  "summary": {
+    "total_tasks": 5,
+    "successful_tasks": 5,
+    "timeout_tasks": 0,
+    "unsupported_tasks": 0,
+    "runtime_error_tasks": 0
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "entries": [
+    {
+      "content": "For Triton layout transforms, validate index mapping and boundary masks against a simple reference tensor before benchmarking. Keep pointer arithmetic explicit and review tl.arange-based indexing for out-of-bounds risks.",
+      "entry_id": "kb-0000",
+      "error_type": "correctness_error",
+      "language": "triton",
+      "source_label": "Curated Triton communication notes",
+      "source_type": "curated_note",
+      "source_uri": null,
+      "summary": "Public correctness guidance for Triton layout-transform kernels.",
+      "tags": [
+        "communication",
+        "layout_transform",
+        "correctness",
+        "triton"
+      ],
+      "task_family": "communication",
+      "title": "Triton communication layout correctness checklist"
+    },
+    {
+      "content": "Compile failures in Triton kernels commonly come from mismatched constexpr parameters, invalid launch signatures, or shape-dependent expressions escaping compile-time constants. Reduce the kernel to a minimal launchable form before reintroducing specialization.",
+      "entry_id": "kb-0001",
+      "error_type": "compile_error",
+      "language": "triton",
+      "source_label": "Curated Triton compile notes",
+      "source_type": "curated_note",
+      "source_uri": null,
+      "summary": "Public compile guidance for Triton kernels.",
+      "tags": [
+        "compile",
+        "repair",
+        "triton"
+      ],
+      "task_family": "general",
+      "title": "Triton compile repair checklist"
+    },
+    {
+      "content": "When repairing correctness issues, compare the candidate's logical mapping against the task reference first, then confirm dtype, shape, and mask behavior before optimizing performance.",
+      "entry_id": "kb-0002",
+      "error_type": "correctness_error",
+      "language": "any",
+      "source_label": "Curated kernel repair pattern",
+      "source_type": "public_pattern",
+      "source_uri": null,
+      "summary": "General public correctness repair pattern for kernel generation.",
+      "tags": [
+        "correctness",
+        "repair",
+        "reference_guided"
+      ],
+      "task_family": "general",
+      "title": "Reference-guided correctness repair pattern"
+    }
+  ],
+  "schema_version": "knowledge_store_v1"
+}

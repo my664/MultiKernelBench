@@ -1,35 +1,7 @@
 import os
 import config
 import re
-from openai import OpenAI
 from dataset import dataset
-import torch
-
-def get_client(model):
-    #client 
-    if model.startswith('deepseek'):
-        DEEPSEEK_KEY = os.environ.get("DEEPSEEK_API_KEY")
-        client = OpenAI(
-            api_key=DEEPSEEK_KEY,
-            base_url="https://api.deepseek.com",
-            timeout=10000000,
-            max_retries=3,
-        )
-    elif model.startswith('qwen'):
-        api_key = os.environ.get("DASHSCOPE_API_KEY")
-        client = OpenAI(
-            api_key=api_key,
-            base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
-            timeout=10000000,
-            max_retries=3,
-        ) 
-    else:
-        api_key = os.environ.get("OPEN_ROUNTER_KEY")
-        client = OpenAI(
-            base_url="https://openrouter.ai/api/v1",
-            api_key=api_key,
-        )
-    return client
 
 def get_ref_src_path(op):
     return os.path.join(config.ref_impl_base_path, dataset[op]['category'], f'{op}.py')

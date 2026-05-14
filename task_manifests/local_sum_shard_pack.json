@@ -1,0 +1,69 @@
+{
+  "task_name": "local_sum_shard_pack",
+  "category": "communication",
+  "input_shapes": [
+    [4, 8, 16]
+  ],
+  "dtype": "float32",
+  "init_args": [],
+  "baseline": {
+    "source": "reference_model",
+    "eval_target": "Model",
+    "statistics_source": "generate_baseline_statistics.py"
+  },
+  "tolerance": {
+    "atol": 0.0001,
+    "rtol": 0.0001
+  },
+  "benchmark_protocol": {
+    "warmup": 3,
+    "reps": 20,
+    "timing_backend": "event",
+    "latency_stat": "mean"
+  },
+  "performance_hints": {
+    "io_pattern": "local_reduce_pack"
+  },
+  "target_contract": {
+    "granularity": "kernel",
+    "input_symbols": ["batch", "shards", "width"],
+    "inputs": [
+      {
+        "name": "x",
+        "shape": ["batch", "shards", "width"],
+        "dtype": "float32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "out",
+        "shape": ["shards", "batch"],
+        "dtype": "float32",
+        "layout": "contiguous"
+      }
+    ],
+    "reference_expression": "x.sum(dim=-1).transpose(0, 1).contiguous()",
+    "semantic_invariants": [
+      "reduce the width dimension before transposing batch and shard axes",
+      "preserve output order out[shard, batch] = sum_width x[batch, shard, width]",
+      "return a contiguous 2D tensor with shape [shards, batch]"
+    ],
+    "optimization": {
+      "objective": "latency",
+      "allowed_changes": ["rewrite_kernel", "tile_reduce", "change_block_shape", "vectorize_loads"],
+      "forbidden_changes": ["change_output_shape", "change_reduction_axis", "skip_transpose", "change_dtype"]
+    }
+  },
+  "allowed_libs": [
+    "torch",
+    "triton"
+  ],
+  "disallowed_patterns": [
+    "os.system",
+    "subprocess",
+    "torch.utils.cpp_extension.load_inline",
+    "torch.utils.cpp_extension.load(",
+    "torch.utils.cpp_extension.load_library",
+    "ctypes.CDLL"
+  ]
+}

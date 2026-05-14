@@ -46,18 +46,25 @@ class TilelangAscendBackend(Backend):
             return False, str(e)
 
 
-    def correctness_execution(self, ref_src):
+    def correctness_execution(self, ref_src, task_manifest=None):
         synchronize = torch_npu.npu.synchronize
         try:
             exec(ref_src, self.context)
         except Exception as e:
             raise RuntimeError(f"Failed to compile reference model: {str(e)}")
-        return execute_template(synchronize, self.device, self.context)
+        return execute_template(synchronize, self.device, self.context, task_manifest=task_manifest)
 
-    def time_execution(self, eval_target='ModelNew'):
+    def time_execution(self, eval_target='ModelNew', task_manifest=None):
         event_class = torch_npu.npu.Event
         synchronize = torch_npu.npu.synchronize
-        return time_execution_event_template(self.context, self.device, synchronize, event_class, eval_target)
+        return time_execution_event_template(
+            self.context,
+            self.device,
+            synchronize,
+            event_class,
+            eval_target,
+            task_manifest=task_manifest,
+        )
 
     def cleanup(self):
         del self.context

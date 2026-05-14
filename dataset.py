@@ -1,9 +1,9 @@
 category2exampleop = {
-    "matmul": "matmul_add",
     "activation": "leaky_relu",
     "loss": "mse_loss",
     "normalization": "layer_norm",
-    'reduce': 'reduce_sum'
+    "reduce": "reduce_sum",
+    "communication": "transpose_last_two_dims",
 }
 dataset = {
     "log_softmax": {
@@ -702,6 +702,9 @@ dataset = {
     "matmul_with_large_k_dimension": {
         "category": "matmul"
     },
+    "matmul_add": {
+        "category": "matmul"
+    },
     "matmul_with_small_k_dimension": {
         "category": "matmul"
     },
@@ -905,5 +908,20 @@ dataset = {
     },
     "scaled_dot_product_attention_inference": {
         "category": "attention"
+    },
+    "transpose_last_two_dims": {
+        "category": "communication"
+    },
+    "interleaved_shard_pack": {
+        "category": "communication"
+    },
+    "scaled_interleaved_shard_pack": {
+        "category": "communication"
+    },
+    "relu_interleaved_shard_pack": {
+        "category": "communication"
+    },
+    "local_sum_shard_pack": {
+        "category": "communication"
     }
 }

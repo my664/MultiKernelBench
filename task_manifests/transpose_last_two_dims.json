@@ -1,0 +1,69 @@
+{
+  "task_name": "transpose_last_two_dims",
+  "category": "communication",
+  "input_shapes": [
+    [8, 16, 32]
+  ],
+  "dtype": "float32",
+  "init_args": [],
+  "baseline": {
+    "source": "reference_model",
+    "eval_target": "Model",
+    "statistics_source": "generate_baseline_statistics.py"
+  },
+  "tolerance": {
+    "atol": 0.0001,
+    "rtol": 0.0001
+  },
+  "benchmark_protocol": {
+    "warmup": 3,
+    "reps": 20,
+    "timing_backend": "event",
+    "latency_stat": "mean"
+  },
+  "performance_hints": {
+    "io_pattern": "same_numel_transform"
+  },
+  "target_contract": {
+    "granularity": "kernel",
+    "input_symbols": ["batch", "rows", "cols"],
+    "inputs": [
+      {
+        "name": "x",
+        "shape": ["batch", "rows", "cols"],
+        "dtype": "float32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "out",
+        "shape": ["batch", "cols", "rows"],
+        "dtype": "float32",
+        "layout": "contiguous"
+      }
+    ],
+    "reference_expression": "x.transpose(-1, -2).contiguous()",
+    "semantic_invariants": [
+      "transpose only the last two dimensions",
+      "preserve the leading batch dimension",
+      "return a contiguous tensor with shape [batch, cols, rows]"
+    ],
+    "optimization": {
+      "objective": "latency",
+      "allowed_changes": ["rewrite_kernel", "change_block_shape", "vectorize_loads", "change_program_id_mapping"],
+      "forbidden_changes": ["change_output_shape", "transpose_batch_axis", "change_dtype"]
+    }
+  },
+  "allowed_libs": [
+    "torch",
+    "triton"
+  ],
+  "disallowed_patterns": [
+    "os.system",
+    "subprocess",
+    "torch.utils.cpp_extension.load_inline",
+    "torch.utils.cpp_extension.load(",
+    "torch.utils.cpp_extension.load_library",
+    "ctypes.CDLL"
+  ]
+}

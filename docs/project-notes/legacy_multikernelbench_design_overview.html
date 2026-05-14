@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MultiKernelBench Design Overview</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f5f5f5;
+      --paper-2: #ececec;
+      --ink: #2d3142;
+      --muted: #4f5d75;
+      --soft: #7a8399;
+      --rule: rgba(45, 49, 66, 0.12);
+      --rule-solid: #bfc0c0;
+      --accent: #eb6c36;
+      --accent-tint: rgba(235, 108, 54, 0.08);
+      --link: #2e5aa8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Geist", Arial, sans-serif;
+    }
+
+    main {
+      width: min(1184px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 48px 0 40px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-family: "Geist Mono", monospace;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      color: var(--ink);
+      font-family: "Instrument Serif", Georgia, serif;
+      font-size: clamp(32px, 4vw, 48px);
+      font-weight: 400;
+      line-height: 1.02;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      max-width: 760px;
+      margin: 16px 0 28px;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.55;
+    }
+
+    .figure {
+      overflow-x: auto;
+      padding: 0 0 8px;
+    }
+
+    svg {
+      width: 100%;
+      min-width: 960px;
+      height: auto;
+      display: block;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr 0.9fr;
+      gap: 16px;
+      margin-top: 28px;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 20px;
+    }
+
+    .card-label {
+      margin: 0 0 12px;
+      color: var(--soft);
+      font-family: "Geist Mono", monospace;
+      font-size: 8px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 12px;
+    }
+
+    .card-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+      background: var(--muted);
+    }
+
+    .card-dot.accent {
+      background: var(--accent);
+    }
+
+    .card-dot.link {
+      background: var(--link);
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    footer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--rule);
+      color: var(--soft);
+      font-family: "Geist Mono", monospace;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 760px) {
+      main {
+        width: min(100vw - 24px, 1184px);
+        padding-top: 32px;
+      }
+
+      .cards {
+        grid-template-columns: 1fr;
+      }
+
+      .subtitle {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Architecture Overview</p>
+    <h1>MultiKernelBench Design Map</h1>
+    <p class="subtitle">
+      A compact map of the current Codex-first kernel generation harness: task contracts feed the agent loop, candidate code is evaluated through registered hardware backends, and structured results are persisted for later repair and optimization rounds.
+    </p>
+
+    <div class="figure" aria-label="MultiKernelBench architecture diagram">
+      <svg viewBox="0 0 1120 680" role="img" aria-labelledby="diagram-title diagram-desc" xmlns="http://www.w3.org/2000/svg">
+        <title id="diagram-title">MultiKernelBench high-level architecture</title>
+        <desc id="diagram-desc">The command line interface feeds the agent loop. The loop retrieves task resources, invokes Codex, stores candidate populations, evaluates candidates through backend plugins, and records artifacts and experience.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
+            <polygon points="0 0, 8 4, 0 8" fill="#4f5d75"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
+            <polygon points="0 0, 8 4, 0 8" fill="#eb6c36"/>
+          </marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
+            <polygon points="0 0, 8 4, 0 8" fill="#2e5aa8"/>
+          </marker>
+        </defs>
+
+        <rect width="1120" height="680" fill="#f5f5f5"/>
+
+        <!-- Region boundaries -->
+        <rect x="244" y="128" width="524" height="460" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="4,4"/>
+        <rect x="280" y="120" width="144" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="352" y="132" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">AGENT HARNESS</text>
+
+        <rect x="792" y="128" width="260" height="460" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="4,4"/>
+        <rect x="824" y="120" width="164" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="904" y="132" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">BENCHMARK CORE</text>
+
+        <!-- Arrows -->
+        <path d="M208 220 L280 220" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="224" y="204" width="40" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="244" y="212" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">RUN</text>
+
+        <path d="M208 352 C240 352, 240 292, 280 292" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="224" y="324" width="72" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="260" y="332" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">CONTRACT</text>
+
+        <path d="M208 384 C456 384, 720 256, 808 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="500" y="300" width="36" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="516" y="308" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">REFS</text>
+
+        <path d="M380 420 L380 348" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="340" y="376" width="80" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="380" y="384" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">RETRIEVE</text>
+
+        <path d="M480 224 L552 224" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <rect x="492" y="208" width="48" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="516" y="216" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">PROMPT</text>
+
+        <path d="M644 264 L644 312" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <rect x="620" y="280" width="48" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="644" y="288" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">CODE</text>
+
+        <path d="M736 356 L808 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="744" y="300" width="76" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="784" y="308" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">EVALUATE</text>
+
+        <path d="M908 324 L908 376" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="884" y="344" width="48" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="908" y="352" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">LOAD</text>
+
+        <path d="M808 276 C744 312, 720 444, 736 476" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="744" y="388" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="772" y="396" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">RESULT</text>
+
+        <path d="M552 520 L480 464" fill="none" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <rect x="492" y="492" width="48" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="516" y="500" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">LEARN</text>
+
+        <!-- Nodes -->
+        <g>
+          <rect x="48" y="180" width="160" height="80" rx="6" fill="#f5f5f5"/>
+          <rect x="48" y="180" width="160" height="80" rx="6" fill="rgba(79,93,117,0.10)" stroke="#7a8399" stroke-width="1"/>
+          <rect x="60" y="188" width="32" height="12" rx="2" fill="transparent" stroke="rgba(122,131,153,0.45)" stroke-width="0.8"/>
+          <text x="76" y="196" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CLI</text>
+          <text x="128" y="220" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Command Surface</text>
+          <text x="128" y="236" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">kernel_agent.cli</text>
+        </g>
+
+        <g>
+          <rect x="48" y="312" width="160" height="96" rx="6" fill="#f5f5f5"/>
+          <rect x="48" y="312" width="160" height="96" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+          <rect x="60" y="320" width="44" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.45)" stroke-width="0.8"/>
+          <text x="80" y="328" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DATA</text>
+          <text x="128" y="352" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Task Contracts</text>
+          <text x="128" y="368" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">dataset.py</text>
+          <text x="128" y="380" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">task_manifests/</text>
+          <text x="128" y="392" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">reference/</text>
+        </g>
+
+        <g>
+          <rect x="280" y="188" width="200" height="160" rx="6" fill="#f5f5f5"/>
+          <rect x="280" y="188" width="200" height="160" rx="6" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1.2"/>
+          <rect x="292" y="196" width="48" height="12" rx="2" fill="transparent" stroke="rgba(235,108,54,0.50)" stroke-width="0.8"/>
+          <text x="316" y="204" fill="#eb6c36" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LOOP</text>
+          <text x="380" y="244" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Agent Orchestrator</text>
+          <text x="380" y="264" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">runner.run_task</text>
+          <text x="380" y="276" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">planner / critic</text>
+          <text x="380" y="288" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">tools facade</text>
+          <text x="380" y="312" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">serial train -> island optimize</text>
+        </g>
+
+        <g>
+          <rect x="280" y="420" width="200" height="88" rx="6" fill="#f5f5f5"/>
+          <rect x="280" y="420" width="200" height="88" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+          <rect x="292" y="428" width="48" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.45)" stroke-width="0.8"/>
+          <text x="316" y="436" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">MEM</text>
+          <text x="380" y="460" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Experience Layer</text>
+          <text x="380" y="476" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">experience_store.json</text>
+          <text x="380" y="488" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">knowledge + primitives</text>
+        </g>
+
+        <g>
+          <rect x="552" y="176" width="184" height="88" rx="6" fill="#f5f5f5"/>
+          <rect x="552" y="176" width="184" height="88" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+          <rect x="564" y="184" width="52" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+          <text x="588" y="192" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EXT</text>
+          <text x="644" y="216" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Codex Executor</text>
+          <text x="644" y="232" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">codex exec schema</text>
+          <text x="644" y="244" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">generator / planner</text>
+        </g>
+
+        <g>
+          <rect x="552" y="312" width="184" height="88" rx="6" fill="#f5f5f5"/>
+          <rect x="552" y="312" width="184" height="88" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+          <rect x="564" y="320" width="48" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.45)" stroke-width="0.8"/>
+          <text x="588" y="328" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">POP</text>
+          <text x="644" y="352" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Candidate State</text>
+          <text x="644" y="368" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">CandidateStore</text>
+          <text x="644" y="380" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">population view</text>
+        </g>
+
+        <g>
+          <rect x="552" y="476" width="184" height="88" rx="6" fill="#f5f5f5"/>
+          <rect x="552" y="476" width="184" height="88" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+          <rect x="564" y="484" width="48" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.45)" stroke-width="0.8"/>
+          <text x="588" y="492" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LOG</text>
+          <text x="644" y="516" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Evidence Outputs</text>
+          <text x="644" y="532" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">artifacts/ output/</text>
+          <text x="644" y="544" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">result + traces</text>
+        </g>
+
+        <g>
+          <rect x="808" y="188" width="200" height="136" rx="6" fill="#f5f5f5"/>
+          <rect x="808" y="188" width="200" height="136" rx="6" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1.2"/>
+          <rect x="820" y="196" width="48" height="12" rx="2" fill="transparent" stroke="rgba(235,108,54,0.50)" stroke-width="0.8"/>
+          <text x="844" y="204" fill="#eb6c36" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EVAL</text>
+          <text x="908" y="240" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Evaluation Harness</text>
+          <text x="908" y="260" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">utils.evaluator</text>
+          <text x="908" y="272" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">precheck -> correctness</text>
+          <text x="908" y="284" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">benchmark -> ranking</text>
+        </g>
+
+        <g>
+          <rect x="808" y="376" width="200" height="88" rx="6" fill="#f5f5f5"/>
+          <rect x="808" y="376" width="200" height="88" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+          <rect x="820" y="384" width="52" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.30)" stroke-width="0.8"/>
+          <text x="844" y="392" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">BACK</text>
+          <text x="908" y="416" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Backend Plugins</text>
+          <text x="908" y="432" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">cuda / triton / sycl</text>
+          <text x="908" y="444" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">ascendc / pallas</text>
+        </g>
+
+        <!-- Legend -->
+        <line x1="48" y1="620" x2="1072" y2="620" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+        <text x="48" y="644" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">LEGEND</text>
+
+        <rect x="144" y="632" width="16" height="12" rx="2" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1"/>
+        <text x="172" y="644" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace">Focal control path</text>
+
+        <rect x="340" y="632" width="16" height="12" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="368" y="644" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace">Project-local data</text>
+
+        <rect x="540" y="632" width="16" height="12" rx="2" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="568" y="644" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace">External/plugin boundary</text>
+
+        <line x1="780" y1="640" x2="828" y2="640" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="844" y="644" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace">Codex/schema call</text>
+      </svg>
+    </div>
+
+    <section class="cards" aria-label="Architecture notes">
+      <article class="card">
+        <p class="card-label">Main Route</p>
+        <div class="card-header">
+          <span class="card-dot accent"></span>
+          <h3>Codex-first loop</h3>
+        </div>
+        <ul>
+          <li>CLI commands build task context and enter `runner.run_task`.</li>
+          <li>The runner plans retrieval, asks Codex for candidate code, evaluates it, then feeds critic/planner state into the next round.</li>
+          <li>Evolution shifts from serial training to island optimization once correct candidates exist.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <p class="card-label">Contracts</p>
+        <div class="card-header">
+          <span class="card-dot link"></span>
+          <h3>Benchmark owns truth</h3>
+        </div>
+        <ul>
+          <li>`dataset.py`, manifests, references, allowed libs, tolerances, and benchmark protocols define what valid code means.</li>
+          <li>`utils.evaluator` enforces prechecks, compile, correctness, and timed performance.</li>
+          <li>Backends plug in through `register_backend` and share compile/correctness/timing methods.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <p class="card-label">Persistence</p>
+        <div class="card-header">
+          <span class="card-dot"></span>
+          <h3>Evidence feeds repair</h3>
+        </div>
+        <ul>
+          <li>Candidate population, run state, artifacts, traces, failure summaries, and performance records are structured outputs.</li>
+          <li>Experience and knowledge queries turn prior failures and wins into retrieval context for later rounds.</li>
+          <li>Baselines and benchmark artifacts support selection by correctness, speedup, then latency.</li>
+        </ul>
+      </article>
+    </section>
+
+    <footer>
+      Generated from local inspection of `/home/liruoqi/MultiKernelBench` on 2026-05-01. Diagram type: architecture. Sources inspected include README.md, kernel_agent/cli.py, kernel_agent/runner.py, kernel_agent/tools.py, kernel_agent/task_context.py, kernel_agent/codex_executor.py, utils/evaluator.py, utils/task_manifest.py, and backends/backend_registry.py.
+    </footer>
+  </main>
+</body>
+</html>

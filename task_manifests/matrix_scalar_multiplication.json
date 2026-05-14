@@ -1,0 +1,33 @@
+{
+  "task_name": "matrix_scalar_multiplication",
+  "category": "math",
+  "input_shapes": [
+    [65536, 16384],
+    []
+  ],
+  "dtype": "float32",
+  "init_args": [],
+  "baseline": {
+    "source": "reference_model",
+    "eval_target": "Model",
+    "statistics_source": "generate_baseline_statistics.py"
+  },
+  "tolerance": {
+    "atol": 0.0001,
+    "rtol": 0.0001
+  },
+  "benchmark_protocol": {
+    "warmup": 3,
+    "reps": 100,
+    "timing_backend": "event",
+    "latency_stat": "mean"
+  },
+  "allowed_libs": [
+    "torch"
+  ],
+  "disallowed_patterns": [
+    "os.system",
+    "subprocess",
+    "torch.utils.cpp_extension.load_inline"
+  ]
+}

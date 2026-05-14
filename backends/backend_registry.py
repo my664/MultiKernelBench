@@ -16,10 +16,10 @@ class Backend:
     def compile(self, generated_code, op):
         raise NotImplementedError
 
-    def correctness_execution(self, ref_src):
+    def correctness_execution(self, ref_src, task_manifest=None):
         raise NotImplementedError
 
-    def time_execution(self, eval_target='ModelNew'):
+    def time_execution(self, eval_target='ModelNew', task_manifest=None):
         # Support both modelNew and baseline eval
         raise NotImplementedError
 

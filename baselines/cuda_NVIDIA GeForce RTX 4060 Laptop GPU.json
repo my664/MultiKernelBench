@@ -1,0 +1,48 @@
+{
+  "language": "cuda",
+  "hardware": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "generated_at": "2026-03-31T16:45:53.993498+00:00",
+  "source": "reference_model",
+  "tasks": {
+    "add_bias_broadcast": {
+      "mean": 0.0353,
+      "std": 0.0222,
+      "min": 0.00922,
+      "max": 0.172,
+      "num_trials": 100,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU"
+    },
+    "cosine_similarity_loss": {
+      "mean": 0.216,
+      "std": 0.0414,
+      "min": 0.147,
+      "max": 0.375,
+      "num_trials": 100,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU"
+    },
+    "layer_norm": {
+      "mean": 17.1,
+      "std": 0.52,
+      "min": 16.3,
+      "max": 18.1,
+      "num_trials": 100,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU"
+    },
+    "standard_matrix_multiplication": {
+      "mean": 32.1,
+      "std": 6.35,
+      "min": 23.7,
+      "max": 46.7,
+      "num_trials": 100,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU"
+    }
+  },
+  "failures": {},
+  "summary": {
+    "total_tasks": 4,
+    "successful_tasks": 4,
+    "timeout_tasks": 0,
+    "unsupported_tasks": 0,
+    "runtime_error_tasks": 0
+  }
+}

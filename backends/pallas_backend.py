@@ -1,12 +1,12 @@
 import torch
 from backends.backend_registry import register_backend, Backend
-import os
 import gc
 import torch_xla.core.xla_model as xm
 from utils.correctness import set_seed
-from config import seed_num, num_correct_trials, num_perf_trials, num_warmup
+from config import seed_num, num_correct_trials
 import torch_xla
 import torch_xla.debug.metrics as met
+from utils.task_manifest import apply_task_manifest_to_context, get_benchmark_protocol, get_task_tolerance
 
 @register_backend('pallas')
 class PallasBackend(Backend):
@@ -28,10 +28,12 @@ class PallasBackend(Backend):
         except Exception as e:
             return False, str(e)
 
-    def correctness_execution(self, ref_src):
+    def correctness_execution(self, ref_src, task_manifest=None):
         exec(ref_src, self.context)
         correctness = True
         correctness_information = ''
+        tolerance = get_task_tolerance(task_manifest)
+        apply_task_manifest_to_context(self.context, task_manifest)
         get_inputs = self.context['get_inputs']
         get_init_inputs = self.context['get_init_inputs']
         Model = self.context['Model']
@@ -64,7 +66,12 @@ class PallasBackend(Backend):
                     feedback = None
                     if ref_output.shape != new_output.shape:
                         feedback = f"[FAIL] Output shape mismatch: Expected {ref_output.shape}, got {new_output.shape}"
-                    elif not torch.allclose(ref_output, new_output, atol=1e-02, rtol=1e-02):
+                    elif not torch.allclose(
+                        ref_output,
+                        new_output,
+                        atol=tolerance['atol'],
+                        rtol=tolerance['rtol'],
+                    ):
                         feedback = f"[FAIL] Output mismatch"
                     if feedback is not None:
                         correctness = False
@@ -78,7 +85,8 @@ class PallasBackend(Backend):
 
         return correctness, correctness_information
 
-    def time_execution(self, eval_target='ModelNew'):
+    def time_execution(self, eval_target='ModelNew', task_manifest=None):
+        apply_task_manifest_to_context(self.context, task_manifest)
         get_inputs = self.context['get_inputs']
         get_init_inputs = self.context['get_init_inputs']
         ModelNew = self.context[eval_target]
@@ -88,14 +96,15 @@ class PallasBackend(Backend):
         ]
         with torch.no_grad():
             custom_model = ModelNew(*init_inputs).to(self.device)
-        ExecuteTime_list = self.profile_op(get_inputs, custom_model)
+        ExecuteTime_list = self.profile_op(get_inputs, custom_model, task_manifest=task_manifest)
         return ExecuteTime_list
     
-    def profile_op(self, get_inputs, method):
+    def profile_op(self, get_inputs, method, task_manifest=None):
+        benchmark_protocol = get_benchmark_protocol(task_manifest)
         met.clear_counters()
         device = xm.xla_device()
         # warmup
-        for _ in range(10):
+        for _ in range(benchmark_protocol['warmup']):
             inputs = get_inputs()
             inputs = [
                 x.to(device) if isinstance(x, torch.Tensor) else x
@@ -112,7 +121,7 @@ class PallasBackend(Backend):
         ]
         met.clear_counters()
         met.clear_all()
-        for _ in range(num_perf_trials + 1):
+        for _ in range(benchmark_protocol['reps'] + 1):
             met.clear_counters()
             met.clear_all()
             # 同步设备，确保计算完成

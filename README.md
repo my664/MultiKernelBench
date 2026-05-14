@@ -1,100 +1,181 @@
-# MultiKernelBench
+# KernelPilot
 
-A benchmark for evaluating LLMs' ability to generate kernels for various platform. Now supporting CUDA and triton kernels for GPUs, Ascendc and TileLang kernels for NPUs, pallas kernels for TPUs and SYCL kernels for Intel GPUs.
+KernelPilot is an agentic kernel optimization harness built on top of the
+MultiKernelBench benchmark corpus. It is designed for research on autonomous
+GPU kernel generation, repair, optimization, measurement, and long-running
+experiment management.
 
-## Latest News
-- **27/10/2025** – Introduced a new task category featuring 15 attention tasks, including MQA and GQA. 
-- **08/10/2025** – Added **TileLang-Ascend backend** support for **Ascend NPUs**.  
-- **12/08/2025** – Added **SYCL backend** support for **Intel GPUs** – thanks to **NinaWie** for the contribution!  
-- **18/07/2025** – 🎉 Announced the open-source release of **MultiKernelBench**, a **multi-platform benchmark for kernel generation**, now publicly available!
+The benchmark side provides deterministic task contracts, references, backends,
+correctness checks, and performance measurement. The agent side is responsible
+for hypothesis formation, resource search, operator proposal, code generation,
+reflection, and experience reuse.
 
+## Project Status
 
-## Quick start
+The active route is the project LLM runtime plus the local harness:
 
-### Set up
+- `kernel_agent.agent_runtime` calls an OpenAI-compatible LLM endpoint.
+- `kernel_agent.runner` executes the per-round agent loop.
+- `kernel_agent.task_optimizer` runs a single task across multiple optimization
+  iterations with resume and rebenchmark support.
+- `kernel_agent.campaign` manages long-running experiment queues, reports, and
+  archives.
+
+The older Codex executor path has been removed from the active runtime. Historical
+design notes that mention Codex are kept under `docs/superpowers/` as archived
+project history.
+
+## Repository Layout
+
+See [docs/project-structure.md](docs/project-structure.md) for the current file
+classification.
+
+High-level directories:
+
+- `kernel_agent/` - agent loop, LLM runtime, optimization state, campaign runner.
+- `task_manifests/` - task contracts and benchmark protocol metadata.
+- `reference/` - reference task implementations grouped by operator family.
+- `backends/` - hardware/backend execution adapters.
+- `utils/` - shared evaluation and experience-store utilities.
+- `tests/` - regression tests for the harness.
+- `docs/` - architecture notes, historical specs, workspace metadata.
+- `scripts/` - small setup and maintenance scripts.
+
+Generated outputs live under `artifacts/`, `output/`, and local `state/`; these
+are not part of the source tree.
+
+## Runtime Setup
+
+Configure the direct LLM runtime:
+
 ```bash
-conda create --name multi-kernel-bench python=3.10
-conda activate multi-kernel-bench
+scripts/setup_kernel_agent_runtime_env.sh
+```
+
+For a fresh relay machine or GPU server, bootstrap everything in one pass:
+
+```bash
+scripts/bootstrap_remote_env.sh
+```
+
+The runtime config is stored at:
+
+```text
+~/.config/multikernelbench/kernel_agent.env
+```
+
+Check connectivity before running experiments:
+
+```bash
+.venv/bin/python -m kernel_agent.cli runtime-doctor --timeout-sec 30
+```
+
+Expected successful result:
+
+```json
+{"ok": true, "status": "ok"}
+```
+
+For the multi-machine workflow, see
+[docs/remote-experiment-setup.md](docs/remote-experiment-setup.md).
+
+## Run A Smoke Loop
+
+```bash
+.venv/bin/python -m kernel_agent.cli smoke \
+  --task relu \
+  --language cuda \
+  --max-rounds 2
+```
+
+For Triton communication tasks:
+
+```bash
+.venv/bin/python -m kernel_agent.cli smoke \
+  --task transpose_last_two_dims \
+  --language triton \
+  --max-rounds 2
+```
+
+## Optimize One Task
+
+```bash
+.venv/bin/python -m kernel_agent.cli optimize-task \
+  --task local_sum_shard_pack \
+  --language triton \
+  --model llm \
+  --objective optimize_latency \
+  --max-iterations 5 \
+  --rounds-per-iteration 3 \
+  --run-state-path artifacts/runs/task_optimize/local_sum_shard_pack_triton/run_state.json
+```
+
+The task optimizer:
+
+- resumes from a safe correct checkpoint when available;
+- asks the agent loop for the next optimization step;
+- evaluates correctness;
+- runs repeated benchmark protocol;
+- writes `run_state.json` and `task_optimize_summary.json`;
+- stops on claim readiness, budget exhaustion, missing correct checkpoint, or
+  repeated external provider failure.
+
+## Run A Long Campaign
+
+Create a campaign queue:
+
+```bash
+.venv/bin/python -m kernel_agent.cli campaign-init \
+  --campaign-dir artifacts/campaigns/local_sum_campaign \
+  --task local_sum_shard_pack \
+  --language triton \
+  --objective optimize_latency \
+  --max-iterations 2 \
+  --rounds-per-iteration 2
+```
+
+Run pending items:
+
+```bash
+.venv/bin/python -m kernel_agent.cli campaign-run \
+  --campaign-dir artifacts/campaigns/local_sum_campaign \
+  --max-items 1
+```
+
+Rebuild the campaign report:
+
+```bash
+.venv/bin/python -m kernel_agent.cli campaign-report \
+  --campaign-dir artifacts/campaigns/local_sum_campaign
+```
+
+Campaign artifacts include:
+
+- `campaign_manifest.json`
+- `campaign_queue.json`
+- `campaign_state.json`
+- `campaign_report.json`
+- `runs/<item_id>/run_state.json`
+- `archive/completed/`
+- `archive/failed/`
+
+## Backend Setup
+
+Install the project dependencies according to your target hardware. The original
+benchmark supports CUDA GPUs, Triton kernels, and additional backend adapters.
+
+For a fresh Python environment:
+
+```bash
+python -m venv .venv
+. .venv/bin/activate
 pip install -r requirements.txt
-
-# For NPU users:
-pip install torch-npu==2.1.0.post12
-
-# For Intel GPU (torch xpu) users:
-pip install torch==2.7.0 --index-url https://download.pytorch.org/whl/xpu
-```
-You can rent GPU or NPU resources from online platforms such as [autodl](https://www.autodl.com/home). For TPU resources, you can use services like [Google Colab](https://colab.research.google.com/)
-
-### Config
-Set configurations in config.py, including temperature and top_p for LLM. For CUDA-based evaluation, set arch_list. For Ascendc evaluation, set ascendc_device = ai_core-<soc_version>.
-
-### Set API keys for LLM
-```
-export DEEPSEEK_API_KEY=<your deepseek api key>
-export DASHSCOPE_API_KEY=<your aliyun api key>
-export OPEN_ROUNTER_KEY=<your openrouter api key>
 ```
 
-### Generate kernels using LLM and write them to output
-```bash
-python generate_and_write.py --model deepseek-chat --language ascendc --strategy add_shot --categories activation
-```
-Generated code is saved in ```output/{language}/{strategy}/{temperature}-{top_p}/{model_name}/run{run}```.
+Set hardware and backend configuration in `config.py`. For CUDA-based evaluation,
+set `arch_list`. For AscendC evaluation, set `ascendc_device = ai_core-<soc_version>`.
 
-#### Available Arguments
-
-- `--runs`: Number of runs (default: `1`)
-- `--model`: Model name (default: `deepseek-chat`)
-- `--language`: Language used (default: `cuda`)
-- `--strategy`: Prompt strategy type (default: `add_shot`)
-- `--categories`: Space-separated list of categories (default: `activation`)  
-  Use `all` to include all categories.
-
-### Evalutation
-```bash
-python evaluation.py --model deepseek-chat --language ascendc --strategy add_shot --categories activation
-```
-Evaluation result is saved in ```output/{language}/{strategy}/{temperature}-{top_p}/{model_name}/run{run}/result_{category}.json```.
-
-## Adding a Prompting Strategy for a New or Existing Language
-
-To add a custom prompting strategy, follow these steps:
-1. **Create a Python file:**  
-   Add a new file under `prompt_generators/` named as:  
-   `prompt_generators/{language}_{strategy_name}.py`  
-
-2. **Create a New Strategy Class**
-
-   - Inherit from `BasePromptStrategy`.
-   - Implement the `generate(self, op)` method.
-
-2. **Register the Strategy**
-
-   Use the `@register_prompt(language, strategy_name)` decorator with the desired language and strategy name.
-## Adding a New Backend
-
-To integrate a new backend, follow these steps:
-
-1. **Create a New Python File**
-
-   Add a new file under `backends/` named as:  
-   `backends/{backend_name}.py`
-
-2. **Create a Backend Class**
-
-   - Inherit from `Backend`.
-   - Implement all required methods:
-     - `get_device()`
-     - `get_hardware_name()`
-     - `compile(generated_code, op)`
-     - `correctness_execution(ref_src)`
-     - `time_execution()`
-     - `cleanup()` (optional)
-
-3. **Register the Backend**
-
-   Use the `@register_backend(name)` decorator with your backend's unique name.
 ## Credits
 
-This project uses code from [KernelBench](https://github.com/ScalingIntelligence/KernelBench), licensed under the MIT License.
-
+KernelPilot builds on the MultiKernelBench benchmark corpus and uses code derived
+from KernelBench, licensed under the MIT License.
